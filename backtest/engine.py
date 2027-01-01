@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .config import SPY
+from .config import NO_TAX, SPY, Settings
 from .taxes import LONG, SHORT, SHORT_6M, capital_gains_tax, holding_type
 
 
@@ -259,6 +259,18 @@ def run_a(market, settings, rankings, n):
         acc.settle_gains_tax(end)
         acc.values[end] = acc.cash + sum(acc.shares(t) * market.filled(t)[end] for t in acc.lots)
     return _result(acc, market, settings, picks, picks_return)
+
+
+def holding_return(market, ticker, year):
+    """Return of one stock bought at the year's first open and held to its last close, with dividends
+    reinvested, before tax and trading costs. None if it could not be bought that day."""
+    start, end = market.year_days(year)
+    if not market.tradable(ticker, start):
+        return None
+    acc = Account(market, Settings(cost=0.0, taxes=NO_TAX))
+    acc.buy(ticker, start, 1.0)
+    value, _ = acc.run_holding(ticker, start, end, end)
+    return value[-1] - 1
 
 
 def _result(acc, market, settings, picks, picks_return):

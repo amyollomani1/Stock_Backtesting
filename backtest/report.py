@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from .config import N_VALUES
+from .engine import holding_return
 from .pickers import PICKERS
 
 TEMPLATE = Path(__file__).with_name("report_template.html")
@@ -38,21 +39,22 @@ def suspicious_moves(data):
     return [[r.date, r.ticker, r.move] for r in rows.sort_values("date").itertuples()]
 
 
-def top_picks(data):
-    """{picker: {year bought: [[ticker, name, return or value used to rank], ...]}}."""
+def top_picks(data, market):
+    """{picker: {year bought: [[ticker, name, return or value used to rank, return while held], ...]}}."""
     out = {}
     for p in PICKERS:
         out[p.key] = {}
         for year, tickers in data.rankings[p.key].items():
             snap = data.snapshots[year - 1].set_index("ticker")
-            out[p.key][year] = [[t, snap.at[t, "name"], snap.at[t, p.rank_by]] for t in tickers[:10]]
+            out[p.key][year] = [[t, snap.at[t, "name"], snap.at[t, p.rank_by],
+                                  holding_return(market, t, year)] for t in tickers[:10]]
     return out
 
 
-def write_report(path, periods, data, settings):
+def write_report(path, periods, data, market, settings):
     payload = {
         "pickers": [{"key": p.key, "label": p.label, "rank": p.rank_by} for p in PICKERS],
-        "n": N_VALUES, "periods": periods, "top": top_picks(data), "checks": data.checks,
+        "n": N_VALUES, "periods": periods, "top": top_picks(data, market), "checks": data.checks,
         "suspicious": suspicious_moves(data), "cost": settings.cost,
         "initial": settings.initial, "monthly": settings.monthly, "last_day": data.calendar[-1]}
     text = json.dumps(_clean(payload), separators=(",", ":")).replace("</", "<\\/")

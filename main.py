@@ -71,7 +71,7 @@ def main():
     periods = [{"start": s, "end": args.end_year, "taxed": results[2 * i], "untaxed": results[2 * i + 1]}
                for i, s in enumerate(starts)]
     OUTPUT_DIR.mkdir(exist_ok=True)
-    path = write_report(OUTPUT_DIR / "report.html", periods, data, base)
+    path = write_report(OUTPUT_DIR / "report.html", periods, data, market, base)
     print(f"Wrote {path} in {time.time() - clock:.0f}s")
     return periods, data
 

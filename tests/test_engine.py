@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from backtest.config import NO_TAX, Settings, TaxRates
-from backtest.engine import run_a, run_b
+from backtest.engine import holding_return, run_a, run_b
 from helpers import make_market, steps, weekdays
 
 D = weekdays(2001, 2002)
@@ -113,3 +113,22 @@ def test_trading_cost():
     s = Settings(start_year=2001, end_year=2002, cost=.001, taxes=NO_TAX)
     m = make_market(D, {"SPY": steps(D, {2001: 100, 2002: 100})})
     assert run_b(m, s).values[-1] == pytest.approx(66_000 * .999 * .999)
+
+
+def test_holding_return_matches_what_the_strategy_earned_on_the_pick():
+    """A 10% dividend halfway and a buyout both count; a stock that does not open has no return."""
+    flat = steps(D, {2001: 10, 2002: 10})
+    unopened = flat.copy()
+    unopened[0] = np.nan
+    m = make_market(D, {"SPY": flat, "X": rising((10, 20), (20, 30)), "Paid": flat, "Gone": flat,
+                        "Shut": unopened},
+                    Paid={"payouts": {100: (1.0, 0.0)}},
+                    Gone={"last": 119, "final_value": 15.0, "final_note": "buyout"})
+    assert holding_return(m, "X", 2001) == pytest.approx(1.0)
+    assert holding_return(m, "X", 2002) == pytest.approx(0.5)
+    assert holding_return(m, "Paid", 2001) == pytest.approx(0.1)
+    assert holding_return(m, "Gone", 2001) == pytest.approx(0.5)
+    assert holding_return(m, "Shut", 2001) is None
+    for t in ("X", "Paid", "Gone"):
+        r = run_a(m, FREE, {2001: [t], 2002: ["SPY"]}, 1)
+        assert holding_return(m, t, 2001) == pytest.approx(r.picks_return[2001])
