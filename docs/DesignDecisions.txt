@@ -1,0 +1,14 @@
+Stack: 
+Python
+Pandas 
+
+use shardar for data source:	
+    Daily open and close prices	
+    Past S&P 500 membership	
+    Dividends and splits listed separately	
+    Company valuations on past dates	
+    Stock type (US common stock, ETF or foreign)	
+    S&P 500 fund prices, such as SPY
+
+
+link to sharadar doc https://sharadar.com/llms.txt

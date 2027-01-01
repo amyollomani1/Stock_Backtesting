@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top-N stocks against the S&amp;P 500</title>
+<style>
+:root{color-scheme:light;--plane:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;
+--o1:#84b9f3;--o2:#6aabf1;--o3:#519ced;--o4:#257de0;--o5:#1b64be;--o6:#1757ac;--o7:#0e3d7e;--mid:239,239,239;--pos:37,125,224;--neg:236,70,71}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--plane:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.1);
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;
+--o1:#cce3fd;--o2:#b6d5f8;--o3:#9dc8f7;--o4:#6aabf1;--o5:#338ced;--o6:#2370cd;--o7:#1757ac;--mid:56,56,56;--pos:51,140,237;--neg:235,98,99}}
+*{box-sizing:border-box}body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:32px 20px 80px}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:44px 0 4px}h3{font-size:15px;margin:0 0 8px}
+p{max-width:75ch;margin:6px 0 12px}.sub{color:var(--ink2)}
+.bar{position:sticky;top:0;z-index:5;background:var(--plane);padding:12px 0;display:flex;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--grid)}
+label{color:var(--ink2);font-size:13px}select{font:inherit;font-size:14px;margin-left:6px;padding:4px 8px;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:6px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}.small{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:18px 0}.tile b{display:block;font-size:26px;font-weight:600;line-height:1.3}.tile span{color:var(--ink2);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink2);margin:0 0 8px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{font-size:11.5px;fill:var(--ink2)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}th{font-weight:500;color:var(--ink2);text-align:right;vertical-align:bottom}td,th{padding:5px 8px;border-bottom:1px solid var(--grid);white-space:nowrap;text-align:right}
+td:first-child,th:first-child,.l{text-align:left!important}td:first-child,th:first-child{position:sticky;left:0;background:var(--surface)}
+.heat td:not(:first-child){border:1px solid var(--surface)}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:12.5px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.15);font-variant-numeric:tabular-nums}#tip i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+ul{padding-left:20px;max-width:80ch}li{margin:4px 0}
+</style></head><body><main>
+<h1>Top-N stocks against the S&amp;P 500</h1>
+<p class="sub" id="intro"></p>
+<div class="bar"><label>Period<select id="period"></select></label><label>Picker for detail sections<select id="picker"></select></label><label>Taxes in detail sections<select id="tax"><option value="taxed">After taxes</option><option value="untaxed">Before taxes</option></select></label></div>
+<div class="tiles" id="tiles"></div>
+<h2>Every trial against the S&amp;P 500</h2><p class="sub">Annualized return with deposits removed, by number of stocks held. The dashed line is Strategy B, which only buys the S&amp;P 500. #2 and #4 pick nearly the same companies, so their lines overlap.</p>
+<div class="grid"><div class="card"><h3>Before taxes</h3><div id="c0"></div></div><div class="card"><h3>After taxes</h3><div id="c1"></div></div></div>
+<h2>Does it depend on the period?</h2><p class="sub">After-tax annualized return minus the S&amp;P 500's, in percentage points. Blue is ahead and red is behind. The periods on the left all end in the same year, so they share the same recent winners. The columns on the right test that: each half of the longest period on its own, and the longest period without the trial's two best years.</p>
+<div class="card scroll" id="windows"></div>
+<h2>Account value over time</h2><p class="sub">Month-end value on a log scale, where equal steps are equal percentage changes. All accounts get the same deposits.</p>
+<div class="legend" id="nlegend"></div><div class="grid" id="curves"></div>
+<h2>Year by year</h2><p class="sub">Return minus the S&amp;P 500's in each calendar year, in percentage points, for the chosen picker.</p><div class="card scroll" id="years"></div>
+<h2>Risk</h2><div class="grid"><div class="card"><h3>Worst drop from a previous high</h3><div id="drop"></div></div><div class="card"><h3>Smaller companies: #3a against #3b</h3><div id="ab"></div></div></div>
+<p class="sub" style="margin-top:20px">Return against volatility, one panel per picker. Labels give the number of stocks. The hollow mark is the S&amp;P 500.</p><div class="grid small" id="scatter"></div>
+<h2>All numbers</h2><div class="card scroll" id="table"></div>
+<h2>Stocks picked</h2><p class="sub">The first five in each year's ranking for the chosen picker, with the number used to rank them. Return is for the year before the purchase.</p><div class="card scroll" id="picks"></div>
+<h2>Limits of this test</h2><ul id="limits"></ul>
+<h3>Missing data by selection year</h3><div class="card scroll" id="checks"></div>
+<h3 style="margin-top:20px">One-day moves above 200% in loaded stocks</h3><div class="card scroll" id="susp"></div>
+</main><div id="tip"></div><script>
+const D=/*DATA*/null,$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct=(x,d=1)=>x==null?"–":(x*100).toFixed(d).replace("-","−")+"%",pts=x=>(x>0?"+":"")+(x*100).toFixed(1).replace("-","−"),usd=x=>"$"+Math.round(x).toLocaleString("en-US"),short=x=>x>=1e6?"$"+(x/1e6).toFixed(x<1e7?1:0).replace(".0","")+"M":"$"+Math.round(x/1e3)+"K";
+const color=i=>`var(--s${i+1})`,ocolor=i=>`var(--o${i+1})`,key=(p,n)=>p+"|"+n,tip=$("tip");
+const P=()=>D.periods[+$("period").value],R=()=>P()[$("tax").value];
+D.periods.forEach((p,i)=>$("period").add(new Option(`${p.start}–${p.end} (${p.end-p.start+1} years)`,i)));
+D.pickers.forEach(p=>$("picker").add(new Option(p.label,p.key)));
+function show(e,html){tip.innerHTML=html;tip.style.display="block";const r=tip.getBoundingClientRect();tip.style.left=Math.min(e.clientX+14,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-r.height-8))+"px"}
+const hide=()=>tip.style.display="none";
+function ticks(lo,hi,n=8){const s=(hi-lo)/n,m=10**Math.floor(Math.log10(s)),k=[1,2,5,10].find(k=>k*m>=s)*m,o=[];for(let v=Math.ceil(lo/k)*k;v<=hi+1e-9;v+=k)o.push(Math.abs(v)<1e-9?0:v);return o}
+// Lines sharing one x axis, with a crosshair that lists every series.
+function lines(el,{x,series,ref,fmt,log,xt,h=270,pad=52}){const W=520,H=h,r=14,b=26,t=12,all=series.flatMap(s=>s.v).concat(ref?ref.v:[]).filter(v=>v!=null&&(!log||v>0));
+let lo=Math.min(...all),hi=Math.max(...all),f=v=>v;if(log){f=Math.log10;lo=f(lo);hi=f(hi)}const g=(hi-lo)*.06||.01;lo-=g;hi+=g;
+const X=i=>pad+(W-pad-r)*(x.length<2?.5:i/(x.length-1)),Y=v=>t+(H-t-b)*(1-(f(v)-lo)/(hi-lo));
+const ty=log?[1e4,3e4,1e5,3e5,1e6,3e6,1e7,3e7,1e8,3e8].filter(v=>f(v)>=lo&&f(v)<=hi):ticks(lo,hi);
+const path=v=>v.map((y,i)=>y>0||!log?`${i?"L":"M"}${X(i).toFixed(1)},${Y(y).toFixed(1)}`:"").join("");
+el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img">${ty.map(v=>`<line x1="${pad}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${pad-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v,0)}</text>`).join("")}${xt.map(([i,s])=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${s}</text>`).join("")}${ref?`<path d="${path(ref.v)}" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/>`:""}${series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${x.length<12?s.v.map((y,i)=>`<circle cx="${X(i)}" cy="${Y(y)}" r="4" fill="${s.c}" stroke="var(--surface)" stroke-width="2"/>`).join(""):""}`).join("")}<line class="x" y1="${t}" y2="${H-b}" stroke="var(--axis)" visibility="hidden"/></svg>`;
+const svg=el.firstChild,cross=svg.querySelector(".x");svg.onmousemove=e=>{const q=svg.getBoundingClientRect(),i=Math.max(0,Math.min(x.length-1,Math.round(((e.clientX-q.left)/q.width*W-pad)/(W-pad-r)*(x.length-1))));cross.setAttribute("x1",X(i));cross.setAttribute("x2",X(i));cross.setAttribute("visibility","visible");
+show(e,`<b>${x[i]}</b><br>`+series.concat(ref||[]).slice().sort((a,b)=>b.v[i]-a.v[i]).map(s=>`<i style="background:${s.c||"var(--ink2)"}"></i>${esc(s.name)}: <b>${fmt(s.v[i])}</b>`).join("<br>"))};svg.onmouseleave=()=>{cross.setAttribute("visibility","hidden");hide()}}
+const legend=s=>`<div class="legend">${s.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.name)}</span>`).join("")}<span><i style="background:var(--ink2)"></i>S&amp;P 500</span></div>`;
+function byN(el,res,m,only){const s=D.pickers.map((p,i)=>({key:p.key,name:p.label,c:color(i),v:D.n.map(n=>res[key(p.key,n)][m])})).filter(s=>!only||only.includes(s.key));
+el.innerHTML=legend(s)+"<div></div>";lines(el.lastChild,{x:D.n.map(n=>n+(n>1?" stocks":" stock")),series:s,ref:{name:"S&P 500",v:D.n.map(()=>res.B[m])},fmt:pct,xt:D.n.map((n,i)=>[i,n])})}
+const heat=(v,max)=>{if(v==null)return"";const a=Math.min(1,Math.abs(v)/max)*.75;return`background:color-mix(in srgb,rgb(var(--${v>0?"pos":"neg"})) ${(a*100).toFixed(0)}%,rgb(var(--mid)))`};
+function render(){const p=P(),res=R(),k=$("picker").value,pk=D.pickers.find(x=>x.key===k),trials=D.pickers.flatMap(x=>D.n.map(n=>({p:x,n,id:key(x.key,n)})));
+const wins=m=>trials.filter(t=>p[m][t.id].annual_return>p[m].B.annual_return).length,best=trials.slice().sort((a,b)=>p.taxed[b.id].annual_return-p.taxed[a.id].annual_return)[0];
+$("intro").textContent=`${usd(D.initial)} to start and ${usd(D.monthly)} a month, ${p.start} to ${p.end}. Strategy A puts the starting money in the top N stocks and re-picks each January. Strategy B buys only the S&P 500.`;
+$("tiles").innerHTML=[[`${wins("untaxed")} of 35`,"trials beat the S&P 500 before taxes"],[`${wins("taxed")} of 35`,"trials beat the S&P 500 after taxes"],[pct(p.taxed.B.annual_return),"a year after taxes for the S&P 500"],[pct(p.taxed[best.id].annual_return),`a year after taxes for the best trial: ${best.p.label}, N = ${best.n}`]].map(([a,b])=>`<div class="card tile"><b>${a}</b><span>${esc(b)}</span></div>`).join("");
+byN($("c0"),p.untaxed,"annual_return");byN($("c1"),p.taxed,"annual_return");byN($("drop"),res,"worst_drop");byN($("ab"),res,"annual_return",["3a","3b"]);
+const q0=D.periods[0],y0=Object.keys(q0.taxed.B.years),mid=Math.ceil(y0.length/2),ann=(r,ys)=>ys.reduce((a,y)=>a*(1+r.years[y]),1)**(1/ys.length)-1,lead=(r,ys)=>ann(r,ys)-ann(q0.taxed.B,ys),half=[y0.slice(0,mid),y0.slice(mid)],
+rest=r=>y0.slice().sort((a,b)=>(1+r.years[b])/(1+q0.taxed.B.years[b])-(1+r.years[a])/(1+q0.taxed.B.years[a])).slice(2);
+$("windows").innerHTML=`<table class="heat"><tr><th>Trial</th>${D.periods.map(q=>`<th>${q.start}–${q.end}</th>`).join("")}${half.map(h=>`<th>Only<br>${h[0]}–${h.at(-1)}</th>`).join("")}<th>Without best<br>2 years</th></tr>${trials.map(t=>`<tr><td>${esc(t.p.label)}, N = ${t.n}</td>${D.periods.map(q=>{const v=q.taxed[t.id].annual_return-q.taxed.B.annual_return;return`<td style="${heat(v,.15)}">${pts(v)}</td>`}).join("")}${[...half,rest(q0.taxed[t.id])].map(h=>{const v=lead(q0.taxed[t.id],h);return`<td style="${heat(v,.15)}">${pts(v)}</td>`}).join("")}</tr>`).join("")}</table>`;
+$("nlegend").innerHTML=legend(D.n.map((n,i)=>({name:"N = "+n,c:ocolor(i)})));
+const months=[];for(let y=p.start;y<=p.end;y++)for(let m=1;m<=12;m++)months.push(`${y}-${String(m).padStart(2,"0")}`);const step=Math.ceil((p.end-p.start+1)/7);
+$("curves").innerHTML=D.pickers.map((x,i)=>`<div class="card"><h3>${esc(x.label)}</h3><div id="cv${i}"></div></div>`).join("");
+D.pickers.forEach((x,i)=>lines($("cv"+i),{x:months,log:true,fmt:(v,d)=>d===0?short(v):usd(v),series:D.n.map((n,j)=>({name:"N = "+n,c:ocolor(j),v:res[key(x.key,n)].curve})),ref:{name:"S&P 500",v:res.B.curve},xt:months.map((m,j)=>[j,m]).filter(([j,m])=>m.endsWith("-01")&&(+m.slice(0,4)-p.start)%step===0).map(([j,m])=>[j,m.slice(0,4)])}));
+const ys=Object.keys(res.B.years);$("years").innerHTML=`<table class="heat"><tr><th>Stocks</th>${ys.map(y=>`<th>${y}</th>`).join("")}</tr>${D.n.map(n=>`<tr><td>N = ${n}</td>${ys.map(y=>{const a=res[key(k,n)].years[y],v=a-res.B.years[y];return`<td style="${heat(v,.6)}" title="${y}: ${pct(a)} against ${pct(res.B.years[y])}">${Math.round(v*100)>0?"+":""}${String(Math.round(v*100)).replace("-","−")}</td>`}).join("")}</tr>`).join("")}<tr><td>S&amp;P 500 return</td>${ys.map(y=>`<td>${pct(res.B.years[y],0)}</td>`).join("")}</tr></table>`;
+const all=trials.map(t=>res[t.id]).concat(res.B),vx=[0,Math.max(...all.map(r=>r.volatility))*1.08],rs=all.map(r=>r.annual_return),vy=[Math.min(0,...rs)-.03,Math.max(...rs)+.03];
+$("scatter").innerHTML=D.pickers.map(x=>{const W=340,H=240,X=v=>44+(W-60)*(v-vx[0])/(vx[1]-vx[0]),Y=v=>10+(H-50)*(1-(v-vy[0])/(vy[1]-vy[0]));
+return`<div class="card"><h3>${esc(x.label)}</h3><svg viewBox="0 0 ${W} ${H}">${ticks(...vy,6).map(v=>`<line x1="44" x2="${W-16}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="38" y="${Y(v)+4}" text-anchor="end">${pct(v,0)}</text>`).join("")}${ticks(...vx,4).map(v=>`<text x="${X(v)}" y="${H-24}" text-anchor="middle">${pct(v,0)}</text>`).join("")}<text x="${W/2+14}" y="${H-6}" text-anchor="middle">Volatility</text><circle cx="${X(res.B.volatility)}" cy="${Y(res.B.annual_return)}" r="5" fill="var(--surface)" stroke="var(--ink2)" stroke-width="2" data-t="S&amp;P 500: ${pct(res.B.annual_return)} a year, volatility ${pct(res.B.volatility)}"/>${D.n.map(n=>{const r=res[key(x.key,n)];return`<circle cx="${X(r.volatility)}" cy="${Y(r.annual_return)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" data-t="N = ${n}: ${pct(r.annual_return)} a year, volatility ${pct(r.volatility)}"/><text x="${X(r.volatility)}" y="${Y(r.annual_return)-9}" text-anchor="middle">${[1,5,50].includes(n)?n:""}</text>`}).join("")}</svg></div>`}).join("");
+document.querySelectorAll("[data-t]").forEach(c=>{c.onmousemove=e=>show(e,esc(c.dataset.t));c.onmouseleave=hide});
+const row=(name,r)=>`<tr><td>${esc(name)}</td><td>${pct(r.annual_return)}</td><td>${pct(r.picks_return)}</td><td>${pct(r.volatility)}</td><td>${pct(r.worst_drop)}</td><td>${pct(r.beat_sp,0)}</td><td>${usd(r.final_value)}</td><td>${usd(r.deposited)}</td><td>${usd(r.tax_paid)}</td></tr>`;
+$("table").innerHTML=`<table><tr><th>Trial</th><th>Return a year</th><th>Picks alone,<br>a year</th><th>Volatility</th><th>Worst drop</th><th>Years ahead<br>of S&amp;P</th><th>Final value</th><th>Deposited</th><th>Tax paid</th></tr>${row("Strategy B: S&P 500 only",res.B)}${trials.map(t=>row(`${t.p.label}, N = ${t.n}`,res[t.id])).join("")}</table>`;
+$("picks").innerHTML=`<table><tr><th>Bought</th>${[1,2,3,4,5].map(i=>`<th class="l">${i}</th>`).join("")}</tr>${Object.entries(D.top[k]).filter(([y])=>y>=p.start).map(([y,l])=>`<tr><td>${y}</td>${l.slice(0,5).map(([t,n,v])=>`<td class="l" title="${esc(n)}">${esc(t)} <span class="sub">${pk.rank==="marketcap"?"$"+Math.round(v/1e3).toLocaleString("en-US")+"B":pct(v,0)}</span></td>`).join("")}</tr>`).join("")}</table>`}
+$("limits").innerHTML=["The columns for each half and for the best two years leave out Strategy B's final tax bill, so Strategy A looks slightly worse there than in the full periods.","With 35 trials, some beat the S&P 500 by luck alone. Do not trust the single best one.","With N = 1, each year is a single bet, so the result rests on a few stocks.",`Trading costs are ${pct(D.cost,1)} of each trade. Real costs for small, fast-rising stocks can be much higher, which flatters #3b most.`,"Purchases are assumed to fill at the opening price, whatever the size of the order.","Tax rates are the same in every year, and tax is paid at year end. Wash sales and the $3,000 yearly loss deduction are ignored. All dividends from long-held shares count as qualified, including those from real estate trusts.","Unused losses carry forward at the full tax rates, although Pennsylvania does not allow that. This slightly favors Strategy A.","Strategy B pays its gains tax once, on the last day. It counts in the annualized return but not in the year-by-year numbers.","Volatility and worst drop leave out gains tax, because a tax payment is not a market move.","US and foreign companies are separated by where Sharadar lists the company today, not where it was at the time.","When a stock stops trading mid-year, the money sits in cash until January. Bankrupt stocks are sold at their last recorded price, which may be higher than what a holder really got.",`The last day in the data is ${D.last_day}.`].map(s=>`<li>${esc(s)}</li>`).join("");
+const cols=[["year","Year"],["sp500_members","S&P members"],["sp500_without_price","S&P without<br>a price"],["sp500_without_full_year","S&P without<br>a full year"],["sp500_without_company_value","S&P without<br>company value"],["us_stocks","US stocks"],["us_without_company_value","US without<br>company value"],["us_unreliable_value","Of those, value<br>not trusted"],["us_without_full_year","US without<br>a full year"],["return_disagrees","Return differs<br>from Sharadar's"]];
+$("checks").innerHTML=`<table><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr>${D.checks.map(r=>`<tr>${cols.map(c=>`<td>${c[0]==="year"?r.year:r[c[0]].toLocaleString("en-US")}</td>`).join("")}</tr>`).join("")}</table>`;
+$("susp").innerHTML=D.suspicious.length?`<table><tr><th>Date</th><th class="l">Ticker</th><th>Move</th></tr>${D.suspicious.map(([d,t,m])=>`<tr><td>${d}</td><td class="l">${esc(t)}</td><td>+${pct(m,0)}</td></tr>`).join("")}</table>`:"None.";
+["period","picker","tax"].forEach(i=>$(i).onchange=render);render();
+</script></body></html>
