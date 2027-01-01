@@ -38,6 +38,8 @@ Strategy #3b -Top N Preformers in US market
 - Condition:  Company value of at least .3 billion
 
 Strategy #4 - Top N Company valuations in US Market
+
+# Results
 <img width="1678" height="1278" alt="image" src="https://github.com/user-attachments/assets/f80f0ef2-699a-4f79-b445-dafc062d90ca" />
 
 <img width="1732" height="1310" alt="image" src="https://github.com/user-attachments/assets/0f226957-3870-4bf6-a72b-a234d34c658d" />
